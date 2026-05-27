@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en" class="transition-colors duration-300">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>shoonyatha farms - Shop</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#10B981', // Fresh green theme for farm items
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Razorpay Web Checkout SDK -->
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <!-- Leaflet Map CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        /* Prevents map rendering glitches within standard Tailwind modals */
+        #map {
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 min-h-screen flex flex-col font-sans transition-colors duration-300">
+
+    <!-- NAVIGATION HEADER -->
+    <header class="sticky top-0 z-50 bg-white/80 dark:bg-stone-900/90 backdrop-blur-md border-b border-stone-200 dark:border-stone-800 transition-colors duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+            
+            <!-- CREATIVE LOGO: Classic Black & White Yin-Yang Inside a Zero (Links to index.html) -->
+            <a href="index.html" class="flex items-center space-x-3 group">
+                <div class="relative w-12 h-12 flex items-center justify-center transition-transform duration-500 group-hover:rotate-180">
+                    <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-md">
+                        <!-- Outer Elegant Zero '0' Shape (Adapts to light/dark mode via currentColor) -->
+                        <ellipse cx="50" cy="50" rx="42" ry="46" fill="none" class="stroke-stone-900 dark:stroke-white" stroke-width="8" />
+                        
+                        <!-- Innermost Perfect Circle Container for the Yin-Yang -->
+                        <g transform="translate(18, 18) scale(0.64)">
+                            <!-- Outer border of Yin Yang circle -->
+                            <circle cx="50" cy="50" r="50" fill="none" class="stroke-stone-900 dark:stroke-white" stroke-width="2" />
+                            <!-- Yin (Dark side - pure black/slate) -->
+                            <path d="M 50 0 A 50 50 0 0 0 50 100 A 25 25 0 0 0 50 50 A 25 25 0 0 1 50 0" class="fill-stone-950 dark:fill-stone-950" />
+                            <!-- Yang (Light side - pure white) -->
+                            <path d="M 50 0 A 50 50 0 0 1 50 100 A 25 25 0 0 0 50 50 A 25 25 0 0 1 50 0" fill="#FFFFFF" />
+                            
+                            <!-- B&W Balance Dots -->
+                            <circle cx="50" cy="25" r="8" fill="#FFFFFF" />
+                            <circle cx="50" cy="75" r="8" class="fill-stone-950 dark:fill-stone-950" />
+                        </g>
+                    </svg>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-xl font-black tracking-tight text-stone-900 dark:text-white leading-none">shoonyatha</span>
+                    <span class="text-xs uppercase tracking-widest text-emerald-600 dark:text-emerald-400 font-bold mt-0.5">farms</span>
+                </div>
+            </a>
+
+            <!-- Header Actions -->
+            <div class="flex items-center space-x-4">
+                <!-- Dark Mode Toggle -->
+                <button id="themeToggleBtn" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors focus:outline-none" aria-label="Toggle Theme">
+                    <i id="themeIcon" data-lucide="moon" class="w-5 h-5"></i>
+                </button>
+
+                <!-- Cart Button -->
+                <button id="cartBtn" class="relative p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors focus:outline-none">
+                    <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+                    <span id="cartCount" class="absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center font-bold hidden">0</span>
+                </button>
+
+                <!-- Login / Profile Section -->
+                <div id="authSection" class="flex items-center">
+                    <button id="loginBtn" class="flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-medium text-sm transition-all focus:ring-2 focus:ring-emerald-500">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                        <span>Login</span>
+                    </button>
+                    <div id="userProfile" class="hidden flex items-center space-x-3">
+                        <img id="userAvatar" class="w-8 h-8 rounded-full border border-gray-300 dark:border-gray-600" src="" alt="User Avatar">
+                        <button id="logoutBtn" class="text-sm font-medium text-red-600 hover:text-red-500 dark:text-red-400 dark:hover:text-red-300 transition-colors">Logout</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN BODY CONTAINER -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Store Products Heading -->
+        <div id="store-products" class="mb-6 flex justify-between items-center">
+            <h2 class="text-2xl font-bold tracking-tight">Farm Collection</h2>
+            <div class="text-sm text-gray-500 dark:text-gray-400" id="productCountLabel">Loading store catalog...</div>
+        </div>
+
+        <!-- Products Grid Container -->
+        <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <!-- Loading skeleton items -->
+            <div class="animate-pulse bg-white dark:bg-gray-800 rounded-xl h-80 border border-gray-200 dark:border-gray-700"></div>
+            <div class="animate-pulse bg-white dark:bg-gray-800 rounded-xl h-80 border border-gray-200 dark:border-gray-700"></div>
+            <div class="animate-pulse bg-white dark:bg-gray-800 rounded-xl h-80 border border-gray-200 dark:border-gray-700"></div>
+            <div class="animate-pulse bg-white dark:bg-gray-800 rounded-xl h-80 border border-gray-200 dark:border-gray-700"></div>
+        </div>
+    </main>
+
+    <!-- CART / CHECKOUT DRAWER MODAL -->
+    <div id="cartDrawer" class="fixed inset-0 z-50 overflow-hidden hidden" aria-labelledby="slide-over-title" role="dialog" aria-modal="true">
+        <div class="absolute inset-0 overflow-hidden">
+            <!-- Background Backdrop overlay -->
+            <div class="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity" id="closeCartOverlay"></div>
+
+            <div class="pointer-events-none fixed inset-y-0 right-0 flex max-w-full pl-10">
+                <div class="pointer-events-auto w-screen max-w-md">
+                    <div class="flex h-full flex-col overflow-y-scroll bg-white dark:bg-gray-800 shadow-2xl transition-colors duration-300">
+                        <div class="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+                            <div class="flex items-start justify-between">
+                                <h2 class="text-lg font-bold" id="slide-over-title">Shopping Cart</h2>
+                                <div class="ml-3 flex h-7 items-center">
+                                    <button id="closeCartBtn" type="button" class="relative -m-2 p-2 text-gray-400 hover:text-gray-500 dark:hover:text-gray-300 focus:outline-none">
+                                        <i data-lucide="x" class="w-6 h-6"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Cart Items List -->
+                            <div class="mt-8">
+                                <div class="flow-root">
+                                    <ul id="cartItemsList" class="-my-6 divide-y divide-gray-200 dark:divide-gray-700">
+                                        <!-- Dynamic Cart Items go here -->
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Footer Invoice Details / Actions -->
+                        <div class="border-t border-gray-200 dark:border-gray-700 px-4 py-6 sm:px-6">
+                            <div class="flex justify-between text-base font-medium">
+                                <p>Subtotal</p>
+                                <p id="cartSubtotal">₹0</p>
+                            </div>
+                            <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">Delivery and taxes included.</p>
+                            
+                            <!-- Checkout Prompt Container -->
+                            <div class="mt-6">
+                                <button id="checkoutBtn" class="w-full flex items-center justify-center rounded-lg border border-transparent bg-emerald-600 hover:bg-emerald-700 px-6 py-3 text-base font-medium text-white shadow-sm transition-colors focus:ring-2 focus:ring-emerald-500">
+                                    <span>Pay with Razorpay</span>
+                                </button>
+                            </div>
+                            <div class="mt-6 flex justify-center text-center text-sm text-gray-500 dark:text-gray-400">
+                                <p>
+                                    or
+                                    <button id="keepShoppingBtn" type="button" class="font-medium text-emerald-600 hover:text-emerald-500 dark:text-emerald-400 dark:hover:text-emerald-300 transition-colors focus:outline-none">
+                                        Continue Shopping<span aria-hidden="true"> &rarr;</span>
+                                    </button>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DELIVERY DETAILS MODAL -->
+    <div id="deliveryModal" class="fixed inset-0 z-[110] overflow-y-auto hidden" aria-modal="true" role="dialog">
+        <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+            <!-- Background Backdrop overlay -->
+            <div class="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity" id="closeDeliveryOverlay"></div>
+
+            <!-- Modal Content Alignment trick -->
+            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+
+            <div class="inline-block align-bottom bg-white dark:bg-gray-800 rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-gray-200 dark:border-gray-700">
+                <div class="px-6 py-6">
+                    <div class="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-gray-700 mb-4">
+                        <div class="flex items-center space-x-2">
+                            <i data-lucide="map-pin" class="w-6 h-6 text-emerald-600 dark:text-emerald-400"></i>
+                            <h3 class="text-xl font-bold">Delivery Details</h3>
+                        </div>
+                        <button id="closeDeliveryBtn" class="text-gray-400 hover:text-gray-500 dark:hover:text-gray-300">
+                            <i data-lucide="x" class="w-6 h-6"></i>
+                        </button>
+                    </div>
+
+                    <form id="deliveryForm" class="space-y-4">
+                        <!-- Full Name -->
+                        <div>
+                            <label for="delName" class="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">Recipient Name</label>
+                            <input type="text" id="delName" required placeholder="e.g. Ramesh Kumar" class="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none transition-colors">
+                        </div>
+
+                        <!-- Phone Number -->
+                        <div>
+                            <label for="delPhone" class="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">Mobile Number</label>
+                            <input type="tel" id="delPhone" required placeholder="e.g. 9876543210" pattern="[0-9]{10}" class="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none transition-colors">
+                        </div>
+
+                        <!-- Interactive Map Picker with Use Current Location Integration -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Pin Your Location</span>
+                                <button type="button" id="useCurrentLocationBtn" class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center space-x-1 focus:outline-none">
+                                    <i data-lucide="locate" class="w-3.5 h-3.5"></i>
+                                    <span>Use Current Location</span>
+                                </button>
+                            </div>
+                            
+                            <!-- Embedded Leaflet Map Container -->
+                            <div id="map" class="h-44 w-full rounded-lg border border-gray-200 dark:border-gray-700 shadow-inner bg-gray-100 dark:bg-gray-900 overflow-hidden mb-2"></div>
+                            <p class="text-[10px] text-gray-400 dark:text-gray-500">Click/tap on the map to manually move the delivery pin.</p>
+                        </div>
+
+                        <!-- Delivery Address Input (Auto-filled by Map clicks) -->
+                        <div>
+                            <label for="delLocation" class="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">Delivery Address</label>
+                            <textarea id="delLocation" required rows="3" placeholder="Click 'Use Current Location' or pin the map to auto-fill address" class="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none transition-colors"></textarea>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="pt-2 flex space-x-3">
+                            <button type="button" id="cancelDeliveryBtn" class="flex-1 py-3 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-sm font-semibold rounded-xl transition-all">
+                                Cancel
+                            </button>
+                            <button type="submit" class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-md transition-all">
+                                Confirm & Pay
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTIFICATION SYSTEM MODAL -->
+    <div id="toastMessage" class="fixed bottom-5 right-5 z-50 max-w-sm w-full bg-white dark:bg-gray-850 rounded-lg shadow-xl border border-emerald-500 p-4 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none flex items-center space-x-3">
+        <div class="bg-emerald-100 dark:bg-emerald-900/50 p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400" id="toastIcon">
+            <i data-lucide="check-circle" class="w-5 h-5"></i>
+        </div>
+        <p class="text-sm font-medium" id="toastBody"></p>
+    </div>
+
+    <!-- Leaflet JS Map SDK -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- FIREBASE SDK MODULES SCRIPT -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js';
+        import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged, signInWithCustomToken, signInAnonymously } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js';
+        import { getDatabase, ref, onValue, set, push } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
+
+        // Updated Configuration with regional database URL (Singapore server)
+        const firebaseConfig = {
+            apiKey: "AIzaSyBs-A3yS42ugEfjKVem65kzJ73Fb2LSdZA",
+            authDomain: "farm-sell.firebaseapp.com",
+            databaseURL: "https://farm-sell-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "farm-sell",
+            storageBucket: "farm-sell.firebasestorage.app",
+            messagingSenderId: "346111534604",
+            appId: "1:346111534604:web:bfe7d986f8b538239b7029"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getDatabase(app);
+        const appId = 'farm-sell-ecom';
+
+        // Set Razorpay Public Key ID (Replace with your own live/test key)
+        const RAZORPAY_KEY_ID = "rzp_test_z37Zp2DqE8bU65"; 
+
+        // State Variables
+        let currentUser = null;
+        let availableProducts = [];
+        let shoppingCart = [];
+        let unsubscribeProducts = null;
+        let unsubscribeCart = null;
+        let activeDeliveryDetails = null; // Store delivery info dynamically for order tracking
+
+        // Map State Variables
+        let mapInstance = null;
+        let mapMarker = null;
+
+        // DOM elements
+        const productsGrid = document.getElementById('productsGrid');
+        const productCountLabel = document.getElementById('productCountLabel');
+        const loginBtn = document.getElementById('loginBtn');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const userProfile = document.getElementById('userProfile');
+        const userAvatar = document.getElementById('userAvatar');
+        
+        const cartBtn = document.getElementById('cartBtn');
+        const cartCount = document.getElementById('cartCount');
+        const cartDrawer = document.getElementById('cartDrawer');
+        const closeCartBtn = document.getElementById('closeCartBtn');
+        const closeCartOverlay = document.getElementById('closeCartOverlay');
+        const keepShoppingBtn = document.getElementById('keepShoppingBtn');
+        const cartItemsList = document.getElementById('cartItemsList');
+        const cartSubtotal = document.getElementById('cartSubtotal');
+        const checkoutBtn = document.getElementById('checkoutBtn');
+
+        const themeToggleBtn = document.getElementById('themeToggleBtn');
+        const themeIcon = document.getElementById('themeIcon');
+
+        // Delivery Modal Elements
+        const deliveryModal = document.getElementById('deliveryModal');
+        const closeDeliveryOverlay = document.getElementById('closeDeliveryOverlay');
+        const closeDeliveryBtn = document.getElementById('closeDeliveryBtn');
+        const cancelDeliveryBtn = document.getElementById('cancelDeliveryBtn');
+        const deliveryForm = document.getElementById('deliveryForm');
+        const delNameInput = document.getElementById('delName');
+        const delPhoneInput = document.getElementById('delPhone');
+        const delLocationInput = document.getElementById('delLocation');
+        const useCurrentLocationBtn = document.getElementById('useCurrentLocationBtn');
+
+        // Notification Helper
+        function showNotification(message, isSuccess = true) {
+            const toast = document.getElementById('toastMessage');
+            const toastBody = document.getElementById('toastBody');
+            const toastIcon = document.getElementById('toastIcon');
+            
+            toastBody.textContent = message;
+            if (isSuccess) {
+                toastIcon.innerHTML = `<i data-lucide="check-circle" class="w-5 h-5 text-emerald-600 dark:text-emerald-400"></i>`;
+                toast.classList.add('border-emerald-500');
+                toast.classList.remove('border-red-500');
+            } else {
+                toastIcon.innerHTML = `<i data-lucide="alert-triangle" class="w-5 h-5 text-red-600 dark:text-red-400"></i>`;
+                toast.classList.add('border-red-500');
+                toast.classList.remove('border-emerald-500');
+            }
+            lucide.createIcons();
+            
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+            
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+                toast.classList.remove('translate-y-0', 'opacity-100');
+            }, 3000);
+        }
+
+        // Authentication Setup
+        const googleProvider = new GoogleAuthProvider();
+
+        loginBtn.addEventListener('click', async () => {
+            try {
+                const result = await signInWithPopup(auth, googleProvider);
+                showNotification(`Welcome, ${result.user.displayName}!`);
+            } catch (err) {
+                console.error(err);
+                showNotification("Could not authenticate with Google", false);
+            }
+        });
+
+        logoutBtn.addEventListener('click', async () => {
+            try {
+                // Clear state listeners before logging out
+                if (unsubscribeCart) {
+                    unsubscribeCart();
+                    unsubscribeCart = null;
+                }
+                await signOut(auth);
+                shoppingCart = [];
+                updateCartUIOnly();
+                showNotification("Logged out successfully");
+            } catch (err) {
+                console.error(err);
+            }
+        });
+
+        // Initialize Application
+        async function startApp() {
+            onAuthStateChanged(auth, (user) => {
+                currentUser = user;
+                if (user) {
+                    loginBtn.classList.add('hidden');
+                    userProfile.classList.remove('hidden');
+                    userAvatar.src = user.photoURL || 'https://via.placeholder.com/150';
+                    
+                    // Autofill name from Google Profile
+                    if (user.displayName) {
+                        delNameInput.value = user.displayName;
+                    }
+                    
+                    // Fetch and sync user-specific cart from database
+                    setupCartListener(user.uid);
+                } else {
+                    loginBtn.classList.remove('hidden');
+                    userProfile.classList.add('hidden');
+                    userAvatar.src = '';
+                    
+                    // Clear the active database cart listener and reset local memory cart
+                    if (unsubscribeCart) {
+                        unsubscribeCart();
+                        unsubscribeCart = null;
+                    }
+                    shoppingCart = [];
+                    updateCartUIOnly();
+                }
+                setupProductListener();
+            });
+        }
+
+        // Realtime Database products live listener
+        function setupProductListener() {
+            const productsRef = ref(db, `artifacts/${appId}/public/data/products`);
+
+            onValue(productsRef, (snapshot) => {
+                availableProducts = [];
+                const data = snapshot.val();
+                if (data) {
+                    Object.keys(data).forEach((key) => {
+                        availableProducts.push({ id: key, ...data[key] });
+                    });
+                }
+                productCountLabel.textContent = `${availableProducts.length} items available`;
+                renderProducts();
+            }, (error) => {
+                console.error("Database read failed: ", error);
+                showNotification("Failed to fetch shop inventory", false);
+            });
+        }
+
+        // Realtime Database Cart Sync Listener
+        function setupCartListener(userId) {
+            if (unsubscribeCart) {
+                unsubscribeCart();
+            }
+
+            // Path matches strict privacy structure: artifacts/{appId}/users/{userId}/cart
+            const cartRef = ref(db, `artifacts/${appId}/users/${userId}/cart`);
+
+            unsubscribeCart = onValue(cartRef, (snapshot) => {
+                const data = snapshot.val();
+                if (data) {
+                    shoppingCart = data;
+                } else {
+                    shoppingCart = [];
+                }
+                updateCartUIOnly();
+            }, (error) => {
+                console.error("Failed to sync your cloud cart:", error);
+            });
+        }
+
+        // Save current cart snapshot to the database
+        async function syncCartToDatabase() {
+            if (!currentUser) return;
+            const cartRef = ref(db, `artifacts/${appId}/users/${currentUser.uid}/cart`);
+            try {
+                await set(cartRef, shoppingCart);
+            } catch (error) {
+                console.error("Error updating database cart:", error);
+                showNotification("Couldn't save cart items to your account.", false);
+            }
+        }
+
+        // Render storefront catalog
+        function renderProducts() {
+            productsGrid.innerHTML = '';
+            
+            if (availableProducts.length === 0) {
+                productsGrid.innerHTML = `
+                    <div class="col-span-full py-16 text-center">
+                        <i data-lucide="store" class="w-16 h-16 text-gray-300 mx-auto mb-4"></i>
+                        <h3 class="text-lg font-bold text-gray-500">No products uploaded yet</h3>
+                        <p class="text-sm text-gray-400 mt-1">Visit your store admin board at admin.html to stock goods.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            availableProducts.forEach(product => {
+                const isSoldOut = product.stockStatus === 'out-of-stock';
+                const productCard = document.createElement('div');
+                
+                productCard.className = `relative flex flex-col justify-between bg-white dark:bg-gray-800 rounded-xl overflow-hidden border ${isSoldOut ? 'border-dashed border-gray-300 dark:border-gray-700 shadow-none' : 'border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-lg hover:-translate-y-0.5'} transition-all duration-300`;
+
+                const productImage = product.imageUrl || 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.0.3';
+
+                productCard.innerHTML = `
+                    <div>
+                        <!-- Image Container with sold out blur wrapper -->
+                        <div class="relative w-full h-48 bg-gray-100 dark:bg-gray-700 overflow-hidden">
+                            <img class="w-full h-full object-cover transition-transform duration-500 ${isSoldOut ? 'blur-[3px] opacity-60 scale-95' : 'hover:scale-105'}" src="${productImage}" alt="${product.name}">
+                            ${isSoldOut ? `
+                                <div class="absolute inset-0 bg-black/30 flex items-center justify-center">
+                                    <span class="bg-red-600 text-white font-extrabold text-sm px-4 py-2 rounded-full uppercase tracking-wider shadow-lg transform rotate-[-5deg]">SOLD OUT</span>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <!-- Product info body -->
+                        <div class="p-4">
+                            <div class="flex justify-between items-start mb-2">
+                                <h3 class="font-bold text-lg leading-tight tracking-tight">${product.name}</h3>
+                                <span class="font-black text-emerald-600 dark:text-emerald-400 text-lg">${parseFloat(product.price).toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })}</span>
+                            </div>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 line-clamp-2">${product.description || 'No description supplied by seller.'}</p>
+                        </div>
+                    </div>
+
+                    <!-- Footer add action -->
+                    <div class="p-4 pt-0">
+                        <button 
+                            data-product-id="${product.id}" 
+                            ${isSoldOut ? 'disabled' : ''} 
+                            class="w-full py-2.5 rounded-lg flex items-center justify-center space-x-2 font-medium text-sm transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 ${isSoldOut ? 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'}"
+                        >
+                            <i data-lucide="${isSoldOut ? 'slash' : 'shopping-cart'}" class="w-4 h-4"></i>
+                            <span>${isSoldOut ? 'Unavailable' : 'Add to Cart'}</span>
+                        </button>
+                    </div>
+                `;
+
+                if (!isSoldOut) {
+                    productCard.querySelector('button').addEventListener('click', () => {
+                        addToCart(product);
+                    });
+                }
+
+                productsGrid.appendChild(productCard);
+            });
+
+            lucide.createIcons();
+        }
+
+        // Cart Actions Setup
+        async function addToCart(product) {
+            if (!currentUser) {
+                showNotification("Please Login to add items to your cart", false);
+                return;
+            }
+            
+            const existingItem = shoppingCart.find(item => item.id === product.id);
+            if (existingItem) {
+                existingItem.quantity += 1;
+            } else {
+                shoppingCart.push({ ...product, quantity: 1 });
+            }
+            
+            // Sync updated list to cloud
+            await syncCartToDatabase();
+            showNotification(`Added ${product.name} to checkout bag`);
+        }
+
+        // Cart actions for local updates before syncing
+        async function updateCartItemQuantity(index, increment) {
+            if (increment) {
+                shoppingCart[index].quantity += 1;
+            } else {
+                if (shoppingCart[index].quantity > 1) {
+                    shoppingCart[index].quantity -= 1;
+                } else {
+                    shoppingCart.splice(index, 1);
+                }
+            }
+            await syncCartToDatabase();
+        }
+
+        async function removeCartItem(index) {
+            shoppingCart.splice(index, 1);
+            await syncCartToDatabase();
+        }
+
+        // Refresh and construct cart UI layout without triggering db calls loop
+        function updateCartUIOnly() {
+            const totalItems = shoppingCart.reduce((sum, item) => sum + item.quantity, 0);
+            if (totalItems > 0) {
+                cartCount.textContent = totalItems;
+                cartCount.classList.remove('hidden');
+            } else {
+                cartCount.classList.add('hidden');
+            }
+
+            cartItemsList.innerHTML = '';
+            let totalVal = 0;
+
+            if (shoppingCart.length === 0) {
+                cartItemsList.innerHTML = `
+                    <div class="py-12 text-center text-gray-500">
+                        <i data-lucide="frown" class="w-12 h-12 text-gray-300 mx-auto mb-3"></i>
+                        <p class="font-medium text-gray-400 text-sm">Your cart is currently empty</p>
+                    </div>
+                `;
+                cartSubtotal.textContent = '₹0';
+                lucide.createIcons();
+                return;
+            }
+
+            shoppingCart.forEach((item, index) => {
+                totalVal += parseFloat(item.price) * item.quantity;
+                const li = document.createElement('li');
+                li.className = "flex py-6";
+                li.innerHTML = `
+                    <div class="h-24 w-24 flex-shrink-0 overflow-hidden rounded-md border border-gray-200 dark:border-gray-700">
+                        <img src="${item.imageUrl || 'https://via.placeholder.com/150'}" alt="${item.name}" class="h-full w-full object-cover object-center">
+                    </div>
+                    <div class="ml-4 flex flex-1 flex-col">
+                        <div>
+                            <div class="flex justify-between text-base font-medium">
+                                <h3 class="font-semibold line-clamp-1">${item.name}</h3>
+                                <p class="ml-4 font-black text-indigo-600 dark:text-indigo-400">₹${(parseFloat(item.price) * item.quantity).toFixed(0)}</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-1 items-end justify-between text-sm">
+                            <div class="flex items-center space-x-2">
+                                <button class="p-1 border border-gray-300 dark:border-gray-600 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-xs text-dec-qty" data-idx="${index}">-</button>
+                                <span class="text-gray-500 dark:text-gray-400 font-medium">Qty ${item.quantity}</span>
+                                <button class="p-1 border border-gray-300 dark:border-gray-600 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-xs text-inc-qty" data-idx="${index}">+</button>
+                            </div>
+                            <div class="flex">
+                                <button type="button" class="font-medium text-red-600 hover:text-red-500 dark:text-red-400 text-remove" data-idx="${index}">Remove</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                li.querySelector('.text-dec-qty').addEventListener('click', () => {
+                    updateCartItemQuantity(index, false);
+                });
+                li.querySelector('.text-inc-qty').addEventListener('click', () => {
+                    updateCartItemQuantity(index, true);
+                });
+                li.querySelector('.text-remove').addEventListener('click', () => {
+                    removeCartItem(index);
+                });
+
+                cartItemsList.appendChild(li);
+            });
+
+            cartSubtotal.textContent = `₹${totalVal.toFixed(0)}`;
+            lucide.createIcons();
+        }
+
+        // Cart Drawer Toggle Logic
+        function toggleDrawer(open) {
+            if (open) {
+                cartDrawer.classList.remove('hidden');
+            } else {
+                cartDrawer.classList.add('hidden');
+            }
+        }
+
+        cartBtn.addEventListener('click', () => toggleDrawer(true));
+        closeCartBtn.addEventListener('click', () => toggleDrawer(false));
+        closeCartOverlay.addEventListener('click', () => toggleDrawer(false));
+        keepShoppingBtn.addEventListener('click', () => toggleDrawer(false));
+
+        // Interactive Map Initialization (Leaflet OS Map)
+        function initInteractiveMap() {
+            if (mapInstance) return;
+
+            // Default fallback center to India (Bengaluru)
+            const defaultLat = 12.9716;
+            const defaultLng = 77.5946;
+
+            mapInstance = L.map('map').setView([defaultLat, defaultLng], 12);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(mapInstance);
+
+            // Handle Click/Tap directly on map canvas to drop pin manually
+            mapInstance.on('click', (e) => {
+                const { lat, lng } = e.latlng;
+                updateMapMarkerPin(lat, lng);
+            });
+        }
+
+        // Update Pin Location & Autocomplete text address block
+        function updateMapMarkerPin(lat, lng) {
+            if (mapMarker) {
+                mapMarker.setLatLng([lat, lng]);
+            } else {
+                mapMarker = L.marker([lat, lng], { draggable: true }).addTo(mapInstance);
+                mapMarker.on('dragend', () => {
+                    const position = mapMarker.getLatLng();
+                    fetchAddressFromCoords(position.lat, position.lng);
+                });
+            }
+            mapInstance.setView([lat, lng], 15);
+            fetchAddressFromCoords(lat, lng);
+        }
+
+        // Free OpenStreetMap Reverse Geocoding API to read physical addresses safely
+        async function fetchAddressFromCoords(lat, lng) {
+            delLocationInput.value = "Translating delivery coordinates to address...";
+            const googleMapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+
+            try {
+                const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data && data.display_name) {
+                        delLocationInput.value = `${data.display_name}\n\nGoogle Maps Pin: ${googleMapsUrl}`;
+                        return;
+                    }
+                }
+                delLocationInput.value = `Google Maps Pin: ${googleMapsUrl}`;
+            } catch (error) {
+                console.error("Reverse geocoding error:", error);
+                delLocationInput.value = `Google Maps Pin: ${googleMapsUrl}`;
+            }
+        }
+
+        // "Use Current Location" Geolocation hook
+        useCurrentLocationBtn.addEventListener('click', () => {
+            if (!navigator.geolocation) {
+                showNotification("Geolocation services are not supported by your current browser.", false);
+                return;
+            }
+
+            useCurrentLocationBtn.disabled = true;
+            useCurrentLocationBtn.innerHTML = `<i data-lucide="loader" class="w-3.5 h-3.5 animate-spin"></i><span>Locating...</span>`;
+            lucide.createIcons();
+
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    
+                    initInteractiveMap();
+                    updateMapMarkerPin(lat, lng);
+
+                    useCurrentLocationBtn.disabled = false;
+                    useCurrentLocationBtn.innerHTML = `<i data-lucide="locate" class="w-3.5 h-3.5"></i><span>Use Current Location</span>`;
+                    lucide.createIcons();
+                    showNotification("Location pinned successfully!");
+                },
+                (error) => {
+                    console.error("Geolocation error:", error);
+                    showNotification("Failed to fetch location automatically. Please search or pick on map.", false);
+                    useCurrentLocationBtn.disabled = false;
+                    useCurrentLocationBtn.innerHTML = `<i data-lucide="locate" class="w-3.5 h-3.5"></i><span>Use Current Location</span>`;
+                    lucide.createIcons();
+                },
+                { enableHighAccuracy: true, timeout: 8000 }
+            );
+        });
+
+        // Delivery Modal Toggle Logic
+        function toggleDeliveryModal(open) {
+            if (open) {
+                deliveryModal.classList.remove('hidden');
+                // Allow layout to render fully before centering interactive map tiles
+                setTimeout(() => {
+                    initInteractiveMap();
+                    if (mapInstance) {
+                        mapInstance.invalidateSize(); // Fixes tile layout render issues inside Tailwind grids
+                    }
+                }, 200);
+            } else {
+                deliveryModal.classList.add('hidden');
+            }
+        }
+
+        // Checkout Button Click Handler
+        checkoutBtn.addEventListener('click', () => {
+            if (shoppingCart.length === 0) {
+                showNotification("Add some items to checkout", false);
+                return;
+            }
+            if (!currentUser) {
+                showNotification("Please Google Login to complete Checkout", false);
+                return;
+            }
+
+            // Close the cart drawer and prompt for delivery details first
+            toggleDrawer(false);
+            toggleDeliveryModal(true);
+        });
+
+        // Form handlers for Delivery Information
+        closeDeliveryBtn.addEventListener('click', () => toggleDeliveryModal(false));
+        closeDeliveryOverlay.addEventListener('click', () => toggleDeliveryModal(false));
+        cancelDeliveryBtn.addEventListener('click', () => toggleDeliveryModal(false));
+
+        deliveryForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            // Save details to state variables
+            activeDeliveryDetails = {
+                name: delNameInput.value.trim(),
+                phone: delPhoneInput.value.trim(),
+                location: delLocationInput.value.trim()
+            };
+
+            // Proceed with payment after saving client details
+            toggleDeliveryModal(false);
+            initiateRazorpayPayment();
+        });
+
+        // Razorpay Payment Handler
+        function initiateRazorpayPayment() {
+            if (!activeDeliveryDetails) return;
+
+            // Calculate subtotal in Paise (Razorpay expects amount in subunits e.g. 1 INR = 100 Paise)
+            const totalValINR = shoppingCart.reduce((sum, item) => sum + (parseFloat(item.price) * item.quantity), 0);
+            const totalAmountPaise = Math.round(totalValINR * 100);
+
+            const options = {
+                "key": RAZORPAY_KEY_ID, 
+                "amount": totalAmountPaise, 
+                "currency": "INR",
+                "name": "shoonyatha farms",
+                "description": "Store Order Checkout",
+                "image": currentUser.photoURL || "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=100",
+                "handler": async function (response) {
+                    // Save Order Details to Firebase Realtime Database
+                    await saveOrderToDatabase(response.razorpay_payment_id, totalValINR);
+                    
+                    // Empty the cloud database cart upon successful transaction
+                    shoppingCart = [];
+                    await syncCartToDatabase();
+                    buildSuccessReceipt(response.razorpay_payment_id);
+                },
+                "prefill": {
+                    "name": activeDeliveryDetails.name,
+                    "email": currentUser.email || "",
+                    "contact": activeDeliveryDetails.phone
+                },
+                "notes": {
+                    "order_summary": shoppingCart.map(item => `${item.name} x${item.quantity}`).join(', '),
+                    "delivery_location": activeDeliveryDetails.location
+                },
+                "theme": {
+                    "color": "#10B981" // Custom Emerald
+                }
+            };
+
+            try {
+                const rzp = new Razorpay(options);
+                rzp.on('payment.failed', function (response){
+                    showNotification(`Payment failed: ${response.error.description}`, false);
+                });
+                rzp.open();
+            } catch (error) {
+                console.error("Razorpay instance initialization failed:", error);
+                showNotification("Verify Razorpay setup or try again.", false);
+            }
+        }
+
+        // Save order structure to db for the admin.html view
+        async function saveOrderToDatabase(paymentId, totalAmount) {
+            if (!currentUser || !activeDeliveryDetails) return;
+            
+            // Save at public path: artifacts/{appId}/public/data/orders
+            const ordersRef = ref(db, `artifacts/${appId}/public/data/orders`);
+            const newOrderRef = push(ordersRef);
+
+            const orderPayload = {
+                orderId: newOrderRef.key,
+                userId: currentUser.uid,
+                customerName: activeDeliveryDetails.name,
+                customerPhone: activeDeliveryDetails.phone,
+                customerLocation: activeDeliveryDetails.location,
+                paymentId: paymentId,
+                items: shoppingCart,
+                totalAmount: totalAmount,
+                status: 'pending', // default order state
+                timestamp: Date.now()
+            };
+
+            try {
+                await set(newOrderRef, orderPayload);
+            } catch (error) {
+                console.error("Error saving completed order to database:", error);
+            }
+        }
+
+        // Generate Custom Payment Success Modal
+        function buildSuccessReceipt(paymentId) {
+            const receiptDiv = document.createElement('div');
+            receiptDiv.id = 'receiptModal';
+            receiptDiv.className = 'fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm';
+            receiptDiv.innerHTML = `
+                <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-6 text-center border border-emerald-500/20 shadow-2xl relative">
+                    <div class="w-16 h-16 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center mx-auto mb-4 text-green-600">
+                        <i data-lucide="check-circle-2" class="w-10 h-10"></i>
+                    </div>
+                    <h3 class="text-2xl font-black mb-1 text-green-600 dark:text-green-400">Payment Successful!</h3>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">Your order has been captured securely via Razorpay.</p>
+                    
+                    <div class="bg-gray-50 dark:bg-gray-900 rounded-xl p-4 text-left border border-gray-200 dark:border-gray-700 mb-6 text-xs font-mono">
+                        <div class="flex justify-between border-b border-gray-200 dark:border-gray-700 pb-2 mb-2">
+                            <span>PAYMENT ID:</span>
+                            <span class="font-bold text-gray-700 dark:text-gray-300 truncate max-w-[150px]">${paymentId || 'pay_demo_rzp'}</span>
+                        </div>
+                        <div class="flex justify-between border-b border-gray-200 dark:border-gray-700 pb-2 mb-2">
+                            <span>CUSTOMER:</span>
+                            <span class="font-bold text-gray-700 dark:text-gray-300 truncate max-w-[150px]">${activeDeliveryDetails ? activeDeliveryDetails.name : 'Guest User'}</span>
+                        </div>
+                        <p class="mb-2 font-bold text-emerald-500">ORDER SUMMARY:</p>
+                        <div class="max-h-24 overflow-y-auto mb-2 space-y-1 text-gray-600 dark:text-gray-400">
+                            ${shoppingCart.map(item => `<div>${item.name} x${item.quantity} - ₹${(item.price * item.quantity).toFixed(0)}</div>`).join('')}
+                        </div>
+                        <div class="flex justify-between border-t border-gray-200 dark:border-gray-700 pt-2 text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                            <span>TOTAL PAID:</span>
+                            <span>${cartSubtotal.textContent}</span>
+                        </div>
+                    </div>
+                    <button id="closeReceiptBtn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-lg text-sm transition-all shadow-md">Done Shopping</button>
+                </div>
+            `;
+            document.body.appendChild(receiptDiv);
+            lucide.createIcons();
+
+            document.getElementById('closeReceiptBtn').addEventListener('click', () => {
+                receiptDiv.remove();
+                shoppingCart = [];
+                activeDeliveryDetails = null; // reset dynamic details
+                updateCartUIOnly();
+                toggleDrawer(false);
+            });
+        }
+
+        // Toggle Dark Theme
+        function initTheme() {
+            if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                themeIcon.setAttribute('data-lucide', 'sun');
+            } else {
+                document.documentElement.classList.remove('dark');
+                themeIcon.setAttribute('data-lucide', 'moon');
+            }
+            lucide.createIcons();
+        }
+
+        themeToggleBtn.addEventListener('click', () => {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.theme = 'light';
+                themeIcon.setAttribute('data-lucide', 'moon');
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.theme = 'dark';
+                themeIcon.setAttribute('data-lucide', 'sun');
+            }
+            lucide.createIcons();
+        });
+
+        initTheme();
+        startApp();
+    </script>
+</body>
+</html>
